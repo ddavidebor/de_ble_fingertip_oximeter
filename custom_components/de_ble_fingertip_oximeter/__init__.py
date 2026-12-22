@@ -127,7 +127,7 @@ class PulseOxCoordinator:
                 self._cancel_scan = None
 
             if self.device:
-                success = await self.device.async_connect()
+                success = await self._connect_best()
                 if not success:
                     self._connecting = False
                     # Если не вышло, перезапускаем плановое сканирование
@@ -137,6 +137,15 @@ class PulseOxCoordinator:
             _LOGGER.debug("Немедленное подключение не удалось: %s", e)
             self._connecting = False
             self._restart_periodic_scan()
+
+    async def _connect_best(self) -> bool:
+        ble_device = bluetooth.async_ble_device_from_address(
+            self.hass, self.address, connectable=True
+        )
+        if ble_device is None:
+            return False
+        self.device.ble_device = ble_device
+        return await self.device.async_connect()
 
     def _restart_periodic_scan(self) -> None:
         """Перезапустить плановое сканирование."""
@@ -194,6 +203,7 @@ class PulseOxCoordinator:
         elif source == "disconnected":
             self._connected = False
             self._connecting = False
+            self._restart_periodic_scan()
             # НЕ обнуляем данные! Только отправляем статус
             async_dispatcher_send(
                 self.hass, f"{DOMAIN}_{self.entry_id}_update", "disconnected", None
@@ -208,7 +218,7 @@ class PulseOxCoordinator:
         
         try:
             if self.device:
-                success = await self.device.async_connect()
+                success = await self._connect_best()
                 if not success:
                     self._connecting = False
         except Exception:

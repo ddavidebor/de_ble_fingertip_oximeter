@@ -4,8 +4,8 @@
   "codeowners": ["@de-andrei"],
   "config_flow": true,
   "dependencies": ["bluetooth"],
-  "documentation": "https://github.com/de-andrei/de_ble_fingertip_oximeter",
-  "issue_tracker": "https://github.com/de-andrei/de_ble_fingertip_oximeter/issues",  
+  "documentation": "https://github.com/ddavidebor/de_ble_fingertip_oximeter",
+  "issue_tracker": "https://github.com/ddavidebor/de_ble_fingertip_oximeter/issues",  
   "integration_type": "device",
   "bluetooth": [
     {
@@ -15,5 +15,5 @@
     }
   ],
   "requirements": ["bleak>=0.20.2", "bleak-retry-connector>=3.0.0"],
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

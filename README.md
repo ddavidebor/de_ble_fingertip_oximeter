@@ -1,5 +1,14 @@
 # DE BLE Fingertip Oximeter
 
+> **Fork notes (English).** This fork of [de-andrei/de_ble_fingertip_oximeter](https://github.com/de-andrei/de_ble_fingertip_oximeter) adds:
+>
+> - Support for clips that bundle several messages into one Bluetooth notification, or split one across two. Upstream ignores these and shows 0. Tested with a ViATOM OxySmart (PC-60FW).
+> - Checksum validation of every message.
+> - Readings become unavailable when the clip disconnects, so graphs show gaps instead of repeating the last value.
+> - Reconnects after every drop, using the Bluetooth receiver Home Assistant picks for the clip at that moment.
+>
+> Not a medical device.
+
 Интеграция для Home Assistant, добавляющая поддержку пульсоксиметра Contec PC-60FW через Bluetooth.
 
 ![PC-60FW Oximeter](custom_components/de_ble_fingertip_oximeter/brand/icon.png)

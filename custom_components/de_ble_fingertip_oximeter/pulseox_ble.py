@@ -8,6 +8,8 @@ from bleak import BleakClient, BleakScanner
 from bleak.backends.device import BLEDevice
 from bleak_retry_connector import establish_connection, BleakClientWithServiceCache
 
+from .decoder import Decoder, command
+
 _LOGGER = logging.getLogger(__name__)
 _LOGGER.setLevel(logging.WARNING)
 
@@ -34,6 +36,8 @@ class PulseOximeter:
         self._battery: int = 0
         self._callback: Optional[Callable[[str, Any], None]] = None
         self._disconnect_called = False
+        self._decoder = Decoder()
+        self._packets = 0
         
     def set_callback(self, callback: Callable[[str, Any], None]) -> None:
         """Set callback for data updates."""
@@ -41,40 +45,12 @@ class PulseOximeter:
         
     def _notification_handler(self, sender: int, data: bytearray) -> None:
         """Handle incoming notifications."""
-        try:
-            # Пакет с данными SpO2, Pulse, Perfusion Index (12 байт)
-            if len(data) == 12 and data[0] == 0xAA and data[1] == 0x55 and data[2] == 0x0F and data[3] == 0x08:
-                if data[5] != 0:  # SpO2
-                    self._spo2 = data[5]
-                    if self._callback:
-                        self._callback("spo2", self._spo2)
-                
-                if data[6] != 0:  # Pulse
-                    self._pulse = data[6]
-                    if self._callback:
-                        self._callback("pulse", self._pulse)
-                
-                if data[8] != 0:  # Perfusion Index
-                    self._perf_index = data[8] / 10.0
-                    if self._callback:
-                        self._callback("perf_index", self._perf_index)
-            
-            # Пакет с батареей (7 байт) 
-            elif len(data) == 7 and data[0] == 0xAA and data[1] == 0x55 and data[2] == 0xF0 and data[3] == 0x3 and data[4] == 0x3:
-                if data[5] != 0:
-                    self._battery = data[5]
-                    if self._callback:
-                        # Конвертация 0-3 в проценты
-                        battery_percent = (self._battery / 3.0) * 100.0
-                        # Ограничиваем от 0 до 100
-                        if battery_percent < 0:
-                            battery_percent = 0
-                        if battery_percent > 100:
-                            battery_percent = 100
-                        self._callback("battery", battery_percent)
-        except Exception:
-            pass
-    
+        self._packets += 1
+        _LOGGER.debug("Raw %s: %s", self._packets, bytes(data).hex())
+        for source, value in self._decoder.feed(data):
+            if self._callback:
+                self._callback(source, value)
+
     def _disconnected_callback(self, client: BleakClient) -> None:
         """Handle disconnection."""
         _LOGGER.debug("Device %s disconnected", self.address)
@@ -110,6 +86,8 @@ class PulseOximeter:
                 use_services_cache=True,
             )
             
+            self._decoder = Decoder()
+            self._packets = 0
             # Подписываемся на уведомления
             await self.client.start_notify(
                 PULSEOX_CHAR_UUID,
@@ -120,7 +98,20 @@ class PulseOximeter:
             
             if self._callback:
                 self._callback("connected", None)
-            
+
+            # Some OxySmart clips stay silent until live data is requested.
+            await asyncio.sleep(4)
+            if not self._decoder.frames and self.client and self.client.is_connected:
+                _LOGGER.debug("No data yet, requesting live readings")
+                try:
+                    await self.client.write_gatt_char(
+                        "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+                        command(0x84, 0x01),
+                        response=False,
+                    )
+                except Exception as err:
+                    _LOGGER.debug("Request failed: %s", err)
+
             return True
             
         except Exception as e:
