@@ -194,6 +194,7 @@ class PulseOxCoordinator:
         elif source == "disconnected":
             self._connected = False
             self._connecting = False
+            self._restart_periodic_scan()
             # НЕ обнуляем данные! Только отправляем статус
             async_dispatcher_send(
                 self.hass, f"{DOMAIN}_{self.entry_id}_update", "disconnected", None

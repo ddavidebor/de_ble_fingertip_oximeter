@@ -54,7 +54,7 @@ class SpO2Sensor(SensorEntity, RestoreEntity):
             identifiers={(DOMAIN, coordinator.address)},
         )
         self._async_unsub_dispatcher = None
-        self._attr_native_value = 0
+        self._attr_native_value = None
         self._received_first_update = False
 
     async def async_added_to_hass(self) -> None:
@@ -63,7 +63,7 @@ class SpO2Sensor(SensorEntity, RestoreEntity):
         
         if (last_state := await self.async_get_last_state()) is not None:
             try:
-                self._attr_native_value = int(float(last_state.state))
+                self._attr_native_value = int(float(last_state.state)) or None
                 _LOGGER.debug(f"Restored {self.entity_id} = {self._attr_native_value}")
             except (ValueError, TypeError):
                 _LOGGER.debug("Could not restore state for %s", self.entity_id)
@@ -90,7 +90,7 @@ class SpO2Sensor(SensorEntity, RestoreEntity):
         await super().async_will_remove_from_hass()
     
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the state."""
         return self._attr_native_value
 
@@ -113,7 +113,7 @@ class PulseSensor(SensorEntity, RestoreEntity):
             identifiers={(DOMAIN, coordinator.address)},
         )
         self._async_unsub_dispatcher = None
-        self._attr_native_value = 0
+        self._attr_native_value = None
         self._received_first_update = False
 
     async def async_added_to_hass(self) -> None:
@@ -122,7 +122,7 @@ class PulseSensor(SensorEntity, RestoreEntity):
         
         if (last_state := await self.async_get_last_state()) is not None:
             try:
-                self._attr_native_value = int(float(last_state.state))
+                self._attr_native_value = int(float(last_state.state)) or None
                 _LOGGER.debug(f"Restored {self.entity_id} = {self._attr_native_value}")
             except (ValueError, TypeError):
                 _LOGGER.debug("Could not restore state for %s", self.entity_id)
@@ -149,7 +149,7 @@ class PulseSensor(SensorEntity, RestoreEntity):
         await super().async_will_remove_from_hass()
     
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the state."""
         return self._attr_native_value
 
@@ -172,7 +172,7 @@ class PerfIndexSensor(SensorEntity, RestoreEntity):
             identifiers={(DOMAIN, coordinator.address)},
         )
         self._async_unsub_dispatcher = None
-        self._attr_native_value = 0.0
+        self._attr_native_value = None
         self._received_first_update = False
 
     async def async_added_to_hass(self) -> None:
@@ -181,7 +181,7 @@ class PerfIndexSensor(SensorEntity, RestoreEntity):
         
         if (last_state := await self.async_get_last_state()) is not None:
             try:
-                self._attr_native_value = float(last_state.state)
+                self._attr_native_value = float(last_state.state) or None
                 _LOGGER.debug(f"Restored {self.entity_id} = {self._attr_native_value}")
             except (ValueError, TypeError):
                 _LOGGER.debug("Could not restore state for %s", self.entity_id)
@@ -208,7 +208,7 @@ class PerfIndexSensor(SensorEntity, RestoreEntity):
         await super().async_will_remove_from_hass()
     
     @property
-    def native_value(self) -> float:
+    def native_value(self) -> float | None:
         """Return the state."""
         return self._attr_native_value
 
@@ -231,7 +231,7 @@ class BatterySensor(SensorEntity, RestoreEntity):
             identifiers={(DOMAIN, coordinator.address)},
         )
         self._async_unsub_dispatcher = None
-        self._attr_native_value = 0
+        self._attr_native_value = None
         self._received_first_update = False
 
     async def async_added_to_hass(self) -> None:
@@ -240,7 +240,7 @@ class BatterySensor(SensorEntity, RestoreEntity):
         
         if (last_state := await self.async_get_last_state()) is not None:
             try:
-                self._attr_native_value = int(float(last_state.state))
+                self._attr_native_value = int(float(last_state.state)) or None
                 _LOGGER.debug(f"Restored {self.entity_id} = {self._attr_native_value}")
             except (ValueError, TypeError):
                 _LOGGER.debug("Could not restore state for %s", self.entity_id)
@@ -267,7 +267,7 @@ class BatterySensor(SensorEntity, RestoreEntity):
         await super().async_will_remove_from_hass()
     
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the state."""
         return self._attr_native_value
 

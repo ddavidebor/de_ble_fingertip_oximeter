@@ -15,6 +15,41 @@ _LOGGER.setLevel(logging.WARNING)
 PULSEOX_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 PULSEOX_CHAR_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 
+def _crc8(data: bytes) -> int:
+    """CRC-8/MAXIM."""
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0x8C if crc & 1 else crc >> 1
+    return crc
+
+
+class FrameBuffer:
+    """Splits the notification stream into complete AA 55 frames."""
+
+    def __init__(self) -> None:
+        self._buf = bytearray()
+
+    def feed(self, data: bytes) -> list[bytes]:
+        """Add received bytes and return every complete, valid frame."""
+        self._buf += data
+        frames = []
+        while (start := self._buf.find(b"\xaa\x55")) >= 0:
+            del self._buf[:start]
+            if len(self._buf) < 4 or len(self._buf) < 4 + self._buf[3]:
+                return frames
+            frame = bytes(self._buf[: 4 + self._buf[3]])
+            if _crc8(frame[:-1]) == frame[-1]:
+                frames.append(frame)
+                del self._buf[: len(frame)]
+            else:
+                del self._buf[:2]
+        # Keep a trailing AA, its 55 may be in the next notification
+        del self._buf[: len(self._buf) - self._buf.endswith(b"\xaa")]
+        return frames
+
+
 class PulseOximeter:
     """Fingertip Oximeter interface."""
     
@@ -34,13 +69,19 @@ class PulseOximeter:
         self._battery: int = 0
         self._callback: Optional[Callable[[str, Any], None]] = None
         self._disconnect_called = False
+        self._frames = FrameBuffer()
         
     def set_callback(self, callback: Callable[[str, Any], None]) -> None:
         """Set callback for data updates."""
         self._callback = callback
         
     def _notification_handler(self, sender: int, data: bytearray) -> None:
-        """Handle incoming notifications."""
+        """Handle incoming notifications (one may hold several frames or part of one)."""
+        for frame in self._frames.feed(data):
+            self._handle_frame(frame)
+
+    def _handle_frame(self, data: bytes) -> None:
+        """Handle one complete frame."""
         try:
             # Пакет с данными SpO2, Pulse, Perfusion Index (12 байт)
             if len(data) == 12 and data[0] == 0xAA and data[1] == 0x55 and data[2] == 0x0F and data[3] == 0x08:
@@ -109,6 +150,8 @@ class PulseOximeter:
                 max_attempts=3,
                 use_services_cache=True,
             )
+            
+            self._frames = FrameBuffer()
             
             # Подписываемся на уведомления
             await self.client.start_notify(
